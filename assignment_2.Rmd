@@ -1,0 +1,779 @@
+---
+title: "Assignment_2"
+author: 'Dawson Conlon UCID: 30310916'
+date: "`r Sys.Date()`"
+output: pdf_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+#load librarys
+library(ggplot2)
+library(plotly)
+library(mosaic)
+library(olsrr)
+
+#set decimal
+options(scipen = 999)
+```
+
+# Problem 1
+
+### A)
+
+```{r}
+#Import data
+tires.df = read.csv("https://raw.githubusercontent.com/Thuntida/dataset/refs/heads/main/tires.csv", header = TRUE)
+head(tires.df,5)
+```
+
+```{r}
+#make model with wear as the responce vairable
+tire_model_full = lm(wear ~ (factor(type) + ave), tires.df)
+
+summary(tire_model_full)
+```
+
+T-test for type
+
+$$
+H_0: \ \beta_1 = 0
+$$
+
+$$
+H_A: \ \beta_1 \ne0
+$$
+
+$$
+Tobs = 18.44
+$$
+
+$$
+P-value(T_{137}\ge18.44)*2 \approx0
+$$
+
+Based on the data above, with a P-value that is less than 0.05 one can reject the H0 (wear can not be expressed as a linear function of tire type). This leads one to conclude that wear can be expressed as a linear function of tire type and tire type is statistically relevant so it should be maintained in the model.
+
+T_test for ave (average speed in km/hr)
+
+$$
+H_0: \ \beta_2 = 0
+$$
+
+$$
+H_A: \ \beta_2 \ne0
+$$
+
+$$
+Tobs = 21.94
+$$
+
+$$
+P-value(T_{137}\ge21.94)*2 \approx0
+$$
+
+Based on the data above, with a P-value that is less than 0.05 one can reject the H0 (wear can not be expressed as a linear function of average speed). This leads one to conclude that wear can be expressed as a linear function of average speed and average speed is statistically relevant so it should be maintained in the model.
+
+Estimates for the best fit full model
+
+$$
+\widehat{wear} = -0.644 + 0.173X_{type,i} + 0.0113X_{ave}
+$$
+
+### B)
+
+k = 1 as there is two types of tire so I only need one dummy variable
+
+I will use tire type A as the baseline
+
+Type A = 0
+
+Type B = 1
+
+### C)
+
+$\beta_0 = -0.645$
+
+The average wear for type A tires is -0.645 per 160 km in the percentage of tread thickness
+
+$\beta_1 = 0.173$
+
+The average difference in wear between type B tires and type A tires is 0.173 per 160 km in the percentage of tread thickness.
+
+$\beta_2 = 0.0113$
+
+When tire type is held constant, a one unit increase in average speed (km/hour) leads to a increase in wear by 0.0113 per 160 km in the percentage of tread thickness.
+
+### D)
+
+Proposed interaction model
+
+$$
+wear_i =\beta_0 + \beta_1X_{type,i} + \beta_2X_{ave,i} + \beta_3(X_{type}X_{ave})_i + e_i
+$$
+
+```{r}
+#Visualize the possible interaction between ave and type
+#plot_ly(tires.df, x = ~type, y = ~wear, z = ~ave, type = 'scatter3d')
+
+#Interaction model
+tire_model_int = lm(wear ~ (factor(type) + ave)^2, tires.df)
+
+#get summary
+summary(tire_model_int)
+```
+
+I want to run a individual T test to see if the wear can be expressed as a linear function of the interaction between type and ave. I then will run a partial F test to further support my final decision.
+
+Individual T test
+
+$$
+H_0: \ \beta_3 = 0
+$$
+
+$$
+H_A: \ \beta_3 \ne0
+$$
+
+$$
+Tobs = 16.11
+$$
+
+$$
+P-value(T_{136}\ge16.11)*2 \approx0
+$$
+
+Based on the data above, with a P-value that is less than 0.05 one can reject the HO (wear can not be expressed as a linear function of the interaction between tire type and average speed). This leads one to conclude that wear can be expressed as a linear function of the interaction between tire type and average speed, and that the interaction is statistically relevant to the model
+
+```{r}
+anova(tire_model_full, tire_model_int)
+```
+
+Partial F test
+
+$$
+\beta_3 = 0 \ \text{In the Interaction model}
+$$
+
+$$
+\beta3 \ne 0 \ \text{In the Interaction model}
+$$
+
+$$
+Fobs = 259.52
+$$
+
+$$
+P-value(F_{1,136}\ge259.52) \approx0
+$$
+
+Based on the data above with a P-value that is less than 0.05 one can reject the HO (The interaction between average speed and tire type is statically irrelevant in the interaction model) this leads one to conclude that the interaction between average speed and tire type is statistically relivant to the interaction model and should **not** be dropped.
+
+Model I would suggest to use for predicting wear
+
+$$
+wear_i =\beta_0 + \beta_1X_{type,i} + \beta_2X_{ave,i} + \beta_3(X_{type}X_{ave})_i + e_i
+$$
+
+$$
+\widehat{wear} = -0.389 - 1.080X_{type,i} + 0.00878X_{ave} + 0.0120X_{type,i}X_{ave}
+$$
+
+I would suggest the interaction model for making prediction in wear. This is because the interaction is statistically relevant to the model.
+
+### E)
+
+$$
+Adj_R^2 = 0.960
+$$
+
+Based on the data above, the interaction model with its current predictors (TYPE, AVE, TYPE:AVE) has the ability to explain 96% of the variation in tread wear.
+
+### F)
+
+```{r}
+#make parameters
+newdata = data.frame(type = "A",
+                     ave = 100)
+predict(tire_model_int, newdata, interval = "conf")
+```
+
+Based on the data above, one can say with 95% confidence that the average tread wear per 160km for a car with type A tires while there average speed is 100km/hr would be somewhere between 0.482 to 0.497 on average.
+
+# Problem 2
+
+```{r}
+#Load the data
+mentalhealth.df = read.csv("https://raw.githubusercontent.com/Thuntida/dataset/refs/heads/main/MentalHealth.csv", header = TRUE)
+
+#View the data
+head(mentalhealth.df,5)
+```
+
+### A)
+
+The variable effect is the response variable.
+
+$Y = EFFECT$
+
+### B)
+
+the predictor variables are treatment method and age.
+
+$X_1 = AGE$
+
+$X_2 = METHOD$
+
+### C)
+
+I am going to make a scatter plot and look for parallelism in the lines.
+
+```{r}
+#make interaction scatter plot
+ggplot(mentalhealth.df,
+       aes(x = AGE,
+           y = EFFECT,
+           color = METHOD)) + 
+  geom_point() +
+  geom_smooth(method = 'lm', se = FALSE) +
+  
+  ggtitle("Interaction Between Three Treatment Effects For Treating Severe Depression",
+          subtitle = "Scatterplot")
+```
+
+Based on the graph above, method C shows a different slope compared to the other methods, this would indicate non-parallelism and leads me to believe there is an interaction between treatment effect and age in this data. Method A and B show very slight differences in slope and are approximately parallel.
+
+### D)
+
+I I'm going to make the interaction model and then I will perform an individual T test to see if the interaction is statistically relevant.
+
+```{r}
+#make interaction model
+dep_int = lm(EFFECT ~ (AGE + METHOD)^2, mentalhealth.df)
+
+#get the summary of the model
+summary(dep_int)
+```
+
+I will perform an individual T test on the interaction AGE:Method C
+
+$$
+H_0: \ \beta_5 = 0
+$$
+
+$$
+H_A: \ \beta_5 \ne0
+$$
+
+$$
+T_{obs} = 6.451
+$$
+
+$$
+P-value = P(T_{30}\ge6.451)*2 = 0.000000398
+$$
+
+Based on the data above with a P value that is less than 0.05 one can reject the HO (treatment effectiveness cannot be expressed as a linear function of the interaction between age and method C).
+
+This leads one to conclude that treatment effectiveness can be expressed as a linear function of the interaction between age and method C and therefore the interaction is statistically relevant to the model.
+
+I will now perform the individual T test on the interaction AGE:Method B
+
+$$
+H_0: \ \beta_4 = 0
+$$
+
+$$
+H_A: \ \beta_4 \ne0
+$$
+
+$$
+T_{obs} = 1.657
+$$
+
+$$
+P-value = P(T_{30}\ge1.657)*2 = 0.108
+$$
+
+Based on the data above with a P value that is greater than 0.05 one can fail to reject the HO (treatment effectiveness cannot be expressed as a linear function of the interaction between age and method B).
+
+Because of the hierarchy principle this interaction will not be getting removed from the model because the interaction between age and method C is statistically relevant. The hierarchy principle allows me to keep all age and method interactions within the model.
+
+I therefore conclude that there is a statistically, relevant interaction between method and age within this model.
+
+### E)
+
+Final Model:
+
+$$
+\begin{aligned}
+\widehat{EFFECT} = 47.516 + 0.331X_{AGE,i} - 18.597X_{METHODB,i} - 41.304X_{METHODC,i} + 0.193(X_{AGE}X_{METHODB}) + \\ 0.703(X_{AGE}X_{METHODC})
+\end{aligned}
+$$
+
+Sub Models:
+
+Method A (Method B = 0, Method C = 0)
+
+$$
+\widehat{EFFECT} = 47.516 + 0.331X_{AGE,i}
+$$
+
+Method B (Method B = 1, Method C = 0 )
+
+$$
+\widehat{EFFECT} = 28.918 + 0.524X_{AGE,i}
+$$
+
+Method C (Method B = 0, Method C = 1)
+
+$$
+\widehat{EFFECT} = 6.211 + 1.033X_{AGE,i}
+$$
+
+### F)
+
+Method A sub model interpretation
+
+Based on the data above, when age is held constant, Method A has a treatment effectiveness of 47.514 on average.
+
+A 1 unit increase in age (years) leads to a 0.331 increase of treatment effectiveness on average.
+
+Method B sub model interpretation
+
+Based on the data above, when age is held constant, Method B has a treatment effectiveness of 28.918 on average.
+
+A 1 unit increase in age (years) leads to a 0.524 increase of treatment effectiveness on average.
+
+Method C sub model interpretation
+
+Based on the data above, when age is held constant, Method C has a treatment effectiveness of 6.211 on average.
+
+A 1 unit increase in age (years) leads to a 1.033 increase of treatment effectiveness on average.
+
+### G)
+
+```{r}
+#make interaction scatter plot
+ggplot(mentalhealth.df,
+       aes(x = AGE,
+           y = EFFECT,
+           color = METHOD)) + 
+  geom_point() +
+  geom_smooth(method = 'lm', se = FALSE) +
+  
+  ggtitle("Interaction Between Three Treatment Effects For Treating Severe Depression",
+          subtitle = "Scatterplot")
+```
+
+Based on the graph above the interpretation of the sub models is supported by this graph. Method A and B sub models have pretty similar numbers and not as drastic of a slope compare compared to method C, this is why a one unit increase in age results in a smaller change in treatment effect for method A and B.
+
+Interpreting method C, for ages that are younger such as 20 to 30 years old. It has a smaller treatment effect compared to method A a B, this is why when age is held constant average treatment affect is smaller compared to the other methods. Method C also has the most drastic slope, this is why when age increases by one unit within method C there is the largest change in treatment effect on average.
+
+# Problem 3
+
+### A)
+
+```{r}
+flag.df = read.table("https://raw.githubusercontent.com/Thuntida/dataset/refs/heads/main/FLAG2.txt", header = TRUE)
+head(flag.df,3)
+
+#encode district as a factor
+flag.df$DISTRICT <- as.factor(flag.df$DISTRICT)
+str(flag.df$DISTRICT)
+```
+
+I am going to make the model and the apply step wise regression to find the most reliant features
+
+```{r}
+#fit the full model
+low.bid.full = lm(LOWBID ~ (DOTEST + STATUS +  DISTRICT + NUMIDS + DAYSEST
+                            + RDLNGTH + PCTASPH + PCTBASE + PCTEXCAV + 
+                              PCTMOBIL + PCTSTRUC + PCTTRAF), flag.df)
+
+#apply step wise regression 
+step.bid = ols_step_both_p(low.bid.full, p_enter = 0.05, p_remove = 0.1, details = FALSE)
+
+#get summary stats
+summary(step.bid$model)
+```
+
+Based on the data above, step wise regression deems:
+
+DOTEST (Department of Transportation (DOT) engineer’s estimate of fair contract price (\$)
+
+STATUS (Status of contract (1 if fixed, 0 if competitive))
+
+NUMIDS Number of bidders on contract
+
+as the statistically relevant features for predicting the price of contract (\$) bid by lowest bidder
+
+The proposed step wise model is below
+
+$$
+LOWBID,i = \beta_0 + \beta_1X_{DOTEST,i} + \beta_2X_{STATUS,i} + \beta_3X_{NUMIDS,i} + e_i
+$$
+
+$$
+\widehat{LOWBID} = 57106 + 0.937X_{DOTEST} + 95252X_{STATUS} - 15354X_{NUMIDS}
+$$
+
+### B)
+
+I will apply forward regression to see what variables it deems relevant.
+
+```{r}
+#apply step forward regression
+for.bid = ols_step_forward_p(low.bid.full, p_val = 0.05, details=FALSE) 
+
+#get summary statistics
+summary(for.bid$model)
+```
+
+Forward regression produced the same outputs as part As step wise regression.
+
+The proposed backward regression model is below
+
+$$
+LOWBID,i = \beta_0 + \beta_1X_{DOTEST,i} + \beta_2X_{STATUS,i} + \beta_3X_{NUMIDS,i} + e_i
+$$
+
+$$
+\widehat{LOWBID} = 57106 + 0.937X_{DOTEST} + 95252X_{STATUS} - 15354X_{NUMIDS}
+$$
+
+### C)
+
+I will now compare this output with the backwards regression procedure.
+
+```{r}
+#apply backwards regression to the full model
+back.bid = ols_step_backward_p(low.bid.full, p_val = 0.05, details=FALSE) 
+
+#get summary stats
+summary(back.bid$model)
+
+```
+
+backward regression produced the same outputs as part A step wise regression.
+
+The proposed backward regression model is below
+
+$$
+LOWBID,i = \beta_0 + \beta_1X_{DOTEST,i} + \beta_2X_{STATUS,i} + \beta_3X_{NUMIDS,i} + e_i
+$$
+
+$$
+\widehat{LOWBID} = 57106 + 0.937X_{DOTEST} + 95252X_{STATUS} - 15354X_{NUMIDS}
+$$
+
+### D)
+
+I'm going to perform an individual T test on the full model and compare those results to the proposed models above.
+
+```{r}
+#full model summary stats
+summary(low.bid.full)
+```
+
+The statistically relevant features based on the data above are below:
+
+$$\beta_1X_{DOTEST} | \ T_{obs} = 55.494| \ P_{val}(T_{263}\ge55.494)*2 \approx0$$
+
+$$\beta_2X_{STATUS} | \ T_{obs} = 2.554| \ P_{val}(T_{263}\ge2.554)*2 = 0.0112$$
+
+$$\beta_5X_{DISTRICT4} | \ T_{obs} = -1.982 | \ P_{val}(T_{263}\le-1.982 )*2 = 0.0485$$
+
+$$\beta_7X_{NUMIDS} | \ T_{obs} = -2.550  | \ P_{val}(T_{263}\le-2.550  )*2 = 0.0114$$
+
+Proposed model from above output
+
+$$
+\begin{aligned}
+LOWBID,i = \beta_0 + \beta_1X_{DOTEST,i} + \beta_2X_{STATUS,i} \\
++ \beta_3X_{DISTRICT,i} \beta_4X_{NUMIDS,i} + e_i
+\end{aligned}
+$$
+
+The four statistically relevant features based on the full model summary output are
+
+Department of Transportation (DOT) engineer’s estimate of fair contract price (\$), DOTEST.
+
+Status of contract (1 if fixed, 0 if competitive), STATUS
+
+District (4) in which the construction project is located, DISTRICT.
+
+Number of bidders on contract, NUMIDS.
+
+### E)
+
+The three variables that consistently showed up across all tests was DOTEST, STATUS and NUMIDS, these three variables should be in the final model propose model.
+
+The variable DISTRICT is deemed statistically relevant in part D and is not included in the previous models to part D. The best way for me to test if this variable should be maintained is to run a partial F test with a version of the model with DISTRICT and a version without it.
+
+[**Model 1**]{.underline}
+
+$$
+\begin{aligned}
+LOWBID,i = \beta_0 + \beta_1X_{DOTEST,i} + \beta_2X_{STATUS,i} \\+ \beta_3X_{DISTRICT,i} \beta_4X_{NUMIDS,i} + e_i
+\end{aligned}
+$$
+
+$$
+H_0:\beta_3 = 0 \ \text{In model 1 above } |\  H_A:\beta_3 \ne 0 \ \text{In model 1 above }
+$$
+
+```{r}
+#model with district
+low.bid.red = lm(LOWBID ~ (DOTEST + STATUS +  DISTRICT + NUMIDS), flag.df)
+
+#model without district
+low.bid.red.2 = lm(LOWBID ~ (DOTEST + STATUS + NUMIDS), flag.df)
+
+#get partial F test results
+anova(low.bid.red, low.bid.red.2)
+```
+
+$$
+F_{obs} = 2.0047| \ P_{value}(F_{1,275}\ge2.0047) = 0.0941
+$$
+
+Based on the data above with a P value that is greater than 0.05 one can fail to reject the HO (DISTRICT is statistically irrelevant to model one) this leads one to conclude that DISTRICT should be dropped from model 1 as it does not significantly improve model performance.
+
+The final proposed model I would suggest is below:
+
+$$
+LOWBID,i = \beta_0 + \beta_1X_{DOTEST,i} + \beta_2X_{STATUS,i} + \beta_3X_{NUMIDS,i} + e_i
+$$
+
+### F)
+
+```{r}
+summary(low.bid.red)
+```
+
+The absolute difference in average contract bid price between district 1 and 4 while DOTEST, STATUS and NUMIDS are held constant is 316505.619\$ on average.
+
+### G)
+
+District 2 mean NUMIDS: 60498.36032 + 70997.36495 = 131495.700\$
+
+District 5 mean NUMIDS: 60498.36032 - 14151.26611 = 46347.09
+
+Difference: 85148.610
+
+The absolute difference in average contract bid price between district 2 and 5 while DOTEST, STATUS and NUMIDS are held constant is 85148.61\$ on average.
+
+### H)
+
+I will first perform step wise regression on the interaction model with the same p_enter of 0.05 and p_remove = 0.1
+
+```{r}
+#build interaction model
+low.bid.int = lm(LOWBID ~ (DOTEST + STATUS +  DISTRICT + NUMIDS)^2, flag.df)
+
+#perfrom stepwise regression
+step.bid.int = ols_step_both_p(low.bid.int, p_enter = 0.05, p_remove = 0.1, details = FALSE)
+
+#get summary stats
+summary(step.bid.int$model)
+```
+
+The final proposed interaction model based on step wise regression is below:
+
+$$
+\begin{aligned}
+\widehat{LOWBID} = {} & 84854.453 + 0.938X_{DOTEST} - 16254.619X_{NUMIDS} - 20431.392X_{STATUS} \\
+& + 0.174(X_{DOTEST}X_{STATUS}) + 0.053(X_{DOTEST}X_{DISTRICT2}) - 0.068(X_{DOTEST}X_{DISTRICT3}) \\
+& - 0.058(X_{DOTEST}X_{DISTRICT4}) - 0.072(X_{DOTEST}X_{DISTRICT5})
+\end{aligned}
+$$
+
+### I)
+
+RSE for model in part D
+
+$$
+\begin{aligned}
+LOWBID,i = \beta_0 + \beta_1X_{DOTEST,i} + \beta_2X_{STATUS,i} \\
++ \beta_3X_{DISTRICT,i} \beta_4X_{NUMIDS,i} + e_i
+\end{aligned}
+$$
+
+$$RSE = 279700$$
+
+Based on the data above the average difference between the observed values of LOWBID and the model in part Ds predicted values of LOWBID is 279700\$.
+
+RSE for model in part H
+
+$$
+\begin{aligned}
+\widehat{LOWBID} = {} & 84854.453 + 0.938X_{DOTEST} - 16254.619X_{NUMIDS} - 20431.392X_{STATUS} \\
+& + 0.174(X_{DOTEST}X_{STATUS}) + 0.053(X_{DOTEST}X_{DISTRICT2}) - 0.068(X_{DOTEST}X_{DISTRICT3}) \\
+& - 0.058(X_{DOTEST}X_{DISTRICT4}) - 0.072(X_{DOTEST}X_{DISTRICT5})
+\end{aligned}
+$$
+
+$$
+RSE = 264800
+$$
+
+Based on the data above the average difference between the observed values of LOWBID and the model in part Hs predicted values of LOWBID is 264800\$
+
+This means that on average the model from part H (the interaction model) has less deviation between its observed and predicted values and therefore has less error compared to the model and part D.
+
+### J)
+
+$$
+R^2_{adj} = 0.9789
+$$
+
+Based on the data above, the interaction model from part H with its given predictor variables, has the ability to explain 97.89% of the variation in LOWBID (Price of contract (\$) bid by lowest bidder).
+
+# Problem 4
+
+```{r}
+#load data
+KBI.df = read.csv("https://raw.githubusercontent.com/Thuntida/dataset/refs/heads/main/KBI.csv", header = TRUE)
+
+#look at the data
+head(KBI.df)
+```
+
+### A)
+
+Step by regression
+
+```{r}
+#make full model
+burden.full = lm(BURDEN ~ (CGAGE + CGINCOME + CGDUR + ADL + MEM + COG + SOCIALSU), KBI.df)
+
+#step wise regression
+step.burden = ols_step_both_p(burden.full, p_enter = 0.1, p_remove = 0.3, details = FALSE)
+
+#get summary stats
+summary(step.burden$model)
+```
+
+The significant predictors are below based on the data above:
+
+1.  MEM: memory and behavioral problems with higher scores indicating more problems.
+
+2.  SOCIALSU: total score of perceived social support (25-175, higher values indicating more support).
+
+3.  CGDUR: caregiver-duration of caregiving (month)
+
+    The proposed model is below:
+
+$$
+\widehat{BURDEN} = 115.539 + 0.566X_{MEM} - 0.492X_{SOCIALSU} + 0.122X_{CGDUR}
+$$
+
+### B)
+
+```{r}
+best.burden.model = ols_step_best_subset(burden.full, details=FALSE)
+# for the output interpretation
+
+best.burden.model$metrics
+
+rsquare = c((best.burden.model$metrics)$rsquare)
+AdjustedRsquare = c((best.burden.model$metrics)$adjr)
+cp_value = c((best.burden.model$metrics)$cp)
+AIC_value = c((best.burden.model$metrics)$aic)
+cbind(rsquare,AdjustedRsquare,cp_value,AIC_value)
+```
+
+Based on the data above I believe three predictors (CGDUR, MEM, SOICIALSU) is the best model. This is because this model has the largest adjusted R squared and a small AIC value compared to the other iterations. These values do not significantly change in the models with more variables so the three variable model seems to be the most efficient.
+
+The significant predictors are:
+
+1.  CGDUR: caregiver-duration of caregiving (month)
+
+2.  MEM: memory and behavioral problems with higher scores indicating more problems.
+
+3.  SOCIALSU: total score of perceived social support (25-175, higher values indicating more support).
+
+### C)
+
+MEM, SOCIALSU and CGDUR are the predictors that where consistently chosen across part A and D.
+
+Below I will make a model with interaction terms below
+
+$$
+Y = \beta_0 + \beta_1X_{CGDUR} + \beta_2X_{MEM} + \beta_3X_{SOCIALSU} + \beta_4X_{CGDUR}X_{MEM} + \beta_5X_{CGDUR}X_{SOCIALSU} + \beta_6X_{MEM}X_{SOCIALSU} + \varepsilon
+$$
+
+```{r}
+#make interaction model 
+burden.int = lm(BURDEN ~ (CGDUR + MEM + SOCIALSU)^2, KBI.df)
+
+#get summary stats
+summary(burden.int)
+
+```
+
+$$
+H_0: \beta_4 = 0 \ |\ H_A: \beta_4\ne0
+$$
+
+$$\beta_4X_{CGDUR}X_{MEM} | \ T_{obs} = 0.894 | \ P_{val}(T_{93}\ge0.894)*2 = 0.3734$$
+
+Based on the data above with a p value that is greater than 0.05 one can fail to reject the HO (the interaction between CGDUR and MEM is statistically irrelevant) this leads one to conclude that the interaction is statistically irrelevant, and should be dropped from the model.
+
+$$
+H_0: \beta_5 = 0 \ |\ H_A: \beta_5\ne0
+$$
+
+$$\beta_5X_{CGDUR}X_{SOCIALSU} | \ T_{obs} = -0.634 | \ P_{val}(T_{93}\le-0.634)*2 = 0.5275$$
+
+Based on the data above with a p value that is greater than 0.05 one can fail to reject the HO (the interaction between CGDUR and SOCIALSU is statistically irrelevant) this leads one to conclude that the interaction is statistically irrelevant, and should be dropped from the model.
+
+$$
+H_0: \beta_6 = 0 \ |\ H_A: \beta_6\ne0
+$$
+
+$$\beta_6X_{MEM}X_{SOCIALSU} | \ T_{obs} = -0.492 | \ P_{val}(T_{93}\le-0.492)*2 = 0.6236$$
+
+Based on the data above with a p value that is greater than 0.05 one can fail to reject the HO (the interaction between MEM and SOCIALSU is statistically irrelevant) this leads one to conclude that the interaction is statistically irrelevant, and should be dropped from the model.
+
+Based on the data above, all three interaction terms within the model are statically insignificant. I am going to run a backwards regression to see if the results are similar.
+
+```{r}
+#apply backwards regression to the full model
+back.burden = ols_step_backward_p(burden.int, p_val = 0.05, details=FALSE) 
+
+#get summary stats
+summary(back.burden$model)
+```
+
+To further support my findings the backwards regression also does not include any interaction terms. So **the final model I would suggest will not include any interaction terms**
+
+```{r}
+#make best non interaction model 
+burden.best = lm(BURDEN ~ (CGDUR + MEM + SOCIALSU), KBI.df)
+
+#get summary stats
+summary(burden.best)
+```
+
+Of note I see that the variable CGDUR has a p value greater than 0.05 but it is very close, this is a grey area judgment call and i will compare the RSE and adjusted R squared of the models
+
+```{r}
+#test a model 
+second = lm(BURDEN ~ (MEM + SOCIALSU), KBI.df)
+
+summary(second)
+```
+
+The model with CGDUR has a smaller RSE and a larger adjusted R squared so I will be maintaining this variable in the model.
+
+The final model I would use for predictions is below:
+
+$$
+BURDEN_i = \beta_0 + \beta_1X_{CGDUR,i} + \beta_2X_{MEM,i} + \beta_3X_{SOCIALSU,i} + e_i
+$$
+
+$$
+\widehat{BURDEN} = 115.539 + 0.122X_{CGDUR} + 0.566X_{MEM} - 0.492X_{SOCIALSU}
+$$
